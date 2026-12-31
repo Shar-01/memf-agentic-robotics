@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning from Memory and Failures in Agentic Robotics</title>
+<meta name="description" content="A failed attempt and the memory of a hard-won solution are both information for the next attempt, and using them pays, in simulation and on a physical robot.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <div>
+    <div class="side-title">Learning from Memory and Failures</div>
+    <div class="side-sub">in Agentic Robotics</div>
+  </div>
+  <nav class="nav" aria-label="Sections">
+    <div class="side-label">On this page</div>
+    <a href="#top">Overview</a>
+    <a href="#abstract">Abstract</a>
+    <a href="#robot">Physical robot tasks</a>
+    <a href="#bowl">Emptying a bowl</a>
+    <a href="#attempts">Memory against blind</a>
+    <a href="#ideas">Three uses of a failure</a>
+    <a href="#tasks">Simulated tasks</a>
+    <a href="#retry">The informed retry</a>
+    <a href="#memory">Memory in simulation</a>
+    <a href="#takeaways">Takeaways</a>
+    <a href="#cite">Citation</a>
+  </nav>
+  <div>
+    <div class="side-label">Colour code</div>
+    <div class="legend-keys">
+      <span><i class="key step"></i>Step</span>
+      <span><i class="key fail"></i>Failure</span>
+      <span><i class="key er"></i>Emergent recovery</span>
+      <span><i class="key ok"></i>Success</span>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+<div class="wrap">
+
+<!-- ================= HERO ================= -->
+<header class="hero" id="top">
+  <h1>Learning from Memory and Failures in Agentic Robotics</h1>
+  <div class="hero-authors"><span>Sharmita Dey</span><span>Vongani Maluleke</span><span>Jitendra Malik</span></div>
+  <div class="hero-aff">University of California, Berkeley<br>Berkeley AI Research (BAIR)</div>
+  <div class="hero-links">
+    <a class="btn primary" href="assets/paper/learning_from_memory_and_failures.pdf" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Paper</a>
+    <a class="btn" href="#robot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Robot demos</a>
+    <a class="btn" href="#attempts">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Results</a>
+    <a class="btn" href="#cite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7H5v6h3v-2H6"/><path d="M17 7h-3v6h3v-2h-2"/><path d="M4 18h16"/></svg>BibTeX</a>
+  </div>
+
+  <div class="card hero-demo hero-wide" data-pair>
+    <div class="hero-task"><span class="tag">Task</span>Pick and place the two blocks into the bowl. Same robot, same task, two attempts.</div>
+    <div class="pair">
+      <div class="side base">
+        <div class="side-bar"><span class="who"><b>Baseline</b> <span>blind: memoryless and failure-agnostic</span></span><span class="pill fail">Fail &middot; 1 of 2 cubes</span></div>
+        <div class="stage">
+          <video src="assets/video/hero_blind.mp4" poster="assets/img/hero_blind.jpg" muted loop playsinline preload="auto"></video>
+          <span class="stage-tag" aria-hidden="true"></span>
+        </div>
+        <div class="steps">
+          <button class="chip" data-t="0">reaches for the cubes</button>
+          <button class="chip" data-t="2.6">lifts the first cube</button>
+          <button class="chip" data-t="5.2">first cube in the bowl</button>
+          <button class="chip fail" data-t="6.2" data-tag="Failure"><span class="t">1</span>Failure: cannot grasp the second cube</button>
+          <button class="chip fail" data-t="18.8" data-tag="Failure">one cube left on the table</button>
+        </div>
+      </div>
+      <div class="side ours">
+        <div class="side-bar"><span class="who"><b>Ours</b> <span>learns from memory and failures</span></span><span class="pill ok">Pass &middot; 2 of 2 cubes</span></div>
+        <div class="stage">
+          <video src="assets/video/hero_ours.mp4" poster="assets/img/hero_ours.jpg" muted loop playsinline preload="auto"></video>
+          <span class="stage-tag" aria-hidden="true"></span>
+        </div>
+        <div class="steps">
+          <button class="chip" data-t="0">reaches for the cubes</button>
+          <button class="chip" data-t="3.8">lifts the upper cube</button>
+          <button class="chip fail" data-t="6.9" data-tag="Failure"><span class="t">1</span>Failure: first drop misses</button>
+          <button class="chip er" data-t="10.3" data-tag="Emergent recovery"><span class="t">2</span>Emergent recovery: drags the bowl closer</button>
+          <button class="chip ok" data-t="14.6" data-tag="Success"><span class="t">3</span>Success: both cubes in the bowl</button>
+        </div>
+      </div>
+    </div>
+    <p class="teaser-cap"><button class="ctl" data-play>Pause</button> <b>Blind</b>, with no memory and no information about its failures, the robot places one cube and never gets hold of the second. <b>With memory and failures</b>, its first drop misses, it drags the bowl into its reach, a recovery that the brief allows but does not prescribe, picks the cube up again and places both. The border and the tag of each clip show its step. Real robot.</p>
+  </div>
+</header>
+
+<!-- ================= ABSTRACT ================= -->
+<section id="abstract" class="reveal">
+  <div class="eyebrow">Abstract</div>
+  <div class="card pad abstract">
+    <p>Agentic robots, in which a foundation model drives a robot through tool calls and programs that it writes, now attempt long manipulation tasks with no task-specific training, but many of their attempts fail. A failed attempt and the memory of an earlier solution are both useful information, and both are underused: in benchmarks of agentic robotics, an agent that fails is usually just run again. We study how such robots can learn from both, in simulation and on a physical arm with a five-finger hand. We build the evaluation itself from failures: we search for the scenarios in which an agent fails and keep those that a scripted reference certifies to be solvable. We retry every failed first attempt with ten methods that differ in the prior information that the next attempt receives, from none (a blind retry) to the grader&rsquo;s report with the signed error of the result and a parameter search by Bayesian optimisation. And we test whether the memory of a hard-won solution helps the same agent when the task returns harder or changed. <b>The more precisely the retry is told what went wrong, the more failures it fixes</b>: of 106 failed first attempts, a blind retry fixes 53% within five retries, a retry that is told only that it failed 70%, and one that receives the grader&rsquo;s report with the signed error 86%. <b>Memory pays off where the earlier solution was hard-won</b>: in simulation it solves a harder task that the same agent never solved with no memory, and on the physical robot it cuts the time on the same object to less than half and carries the agent through a changed layout that the blind attempt does not solve. There the agent also shows <b>emergent recovery behaviour</b>: when a placement fails, it drags the bowl into its reach and completes the task. On a <b>long-horizon task</b>, in which the robot has to empty a bowl of four objects, the blind attempt takes out two, and the retry that is told why its grasps of the cubes had failed takes out all four.</p>
+  </div>
+</section>
+
+<!-- ================= ROBOT ================= -->
+<section id="robot" class="reveal">
+  <div class="eyebrow">Physical robot</div>
+  <h2>On the physical robot, memory puts both cubes into the bowl where the blind attempt places one, and on the same jar it cuts the time from 219 to 84 s</h2>
+  <p class="lead">A UR3e arm with a Sharpa Wave hand and one fixed camera, driven by a foundation model through tool calls. The agent has to take an object from above and leave it resting in a steel bowl. The positions of the object and the bowl are not given. An attempt is either blind, with the brief alone, or it has its memory of every earlier attempt of the chain.</p>
+
+  <!-- peanut butter jar -->
+  <div class="demo card" data-pair>
+    <div class="demo-head">
+      <h3>Peanut butter jar, 840 g, taken by its lid</h3>
+      <p>The baseline never lifts the jar: the hand over-reaches, presses on the lid and the lid slips out. Ours takes the jar by the lid and places it.</p>
+    </div>
+    <div class="pair">
+      <div class="side base">
+        <div class="side-bar"><span class="who"><b>Baseline</b> <span>memoryless and failure-agnostic</span></span><span class="pill fail">Fail</span></div>
+        <video src="assets/video/jar_baseline.mp4" poster="assets/img/jar_baseline.jpg" muted loop playsinline preload="metadata"></video>
+        <div class="steps">
+          <button class="chip" data-t="3.4"><span class="t">1:33</span>over-reaches</button>
+          <button class="chip fail" data-t="7.6"><span class="t">2:41</span>presses on the lid</button>
+          <button class="chip fail" data-t="18"><span class="t">5:27</span>lid slips out</button>
+          <button class="chip fail" data-t="19.5"><span class="t">5:51</span>left on the table</button>
+        </div>
+      </div>
+      <div class="side ours">
+        <div class="side-bar"><span class="who"><b>Ours</b> <span>learns from memory and failures</span></span><span class="pill ok">Pass</span></div>
+        <video src="assets/video/jar_ours.mp4" poster="assets/img/jar_ours.jpg" muted loop playsinline preload="metadata"></video>
+        <div class="steps">
+          <button class="chip" data-t="3"><span class="t">0:27</span>lowers the hand</button>
+          <button class="chip" data-t="10"><span class="t">0:58</span>grasps the lid</button>
+          <button class="chip" data-t="12.6"><span class="t">1:10</span>lifts the jar</button>
+          <button class="chip ok" data-t="17"><span class="t">1:30</span>jar in the bowl</button>
+        </div>
+      </div>
+    </div>
+    <div class="demo-foot"><button class="ctl" data-play>Pause</button><span>Each step shows the time since the start of the attempt. The baseline is the attempt after the jar and the bowl were moved.</span></div>
+  </div>
+
+  <!-- race -->
+  <div class="demo card" id="race">
+    <div class="demo-head">
+      <h3>On the same jar, memory is 2.6 times faster</h3>
+      <p>The robot&rsquo;s own camera, both attempts started together, with the robot calls of each attempt as they happen.</p>
+    </div>
+    <div class="race-tabs" role="tablist" aria-label="Pair of attempts">
+      <button class="tab" role="tab" aria-selected="true" data-set="same">Same jar, trial 1</button>
+      <button class="tab" role="tab" aria-selected="false" data-set="same2">Same jar, trial 2</button>
+      <button class="tab" role="tab" aria-selected="false" data-set="moved">Jar and bowl moved</button>
+      <button class="tab" role="tab" aria-selected="false" data-set="toy">New object: plush toy</button>
+    </div>
+    <div class="pair">
+      <div class="side base" data-side="base">
+        <div class="side-bar"><span class="who"><b>No memory</b> <span>blind</span></span><span class="timer">0 s</span></div>
+        <video muted playsinline preload="metadata" style="--ar: 672 / 376"></video>
+        <div class="prog"><i></i></div>
+        <div class="result-line" style="padding-top:.6rem">&nbsp;</div>
+        <div class="calls"><div class="calls-head"><span>Robot calls</span><span class="ncalls"></span></div><ol></ol></div>
+      </div>
+      <div class="side ours" data-side="ours">
+        <div class="side-bar"><span class="who"><b>Memory</b> <span>of the attempts before it</span></span><span class="timer">0 s</span></div>
+        <video muted playsinline preload="metadata" style="--ar: 672 / 376"></video>
+        <div class="prog"><i></i></div>
+        <div class="result-line" style="padding-top:.6rem">&nbsp;</div>
+        <div class="calls"><div class="calls-head"><span>Robot calls</span><span class="ncalls"></span></div><ol></ol></div>
+      </div>
+    </div>
+    <div class="demo-foot"><button class="ctl" data-restart>Restart</button><span class="bigfact"><span class="x" id="raceFact"></span><span id="raceNote"></span></span></div>
+  </div>
+
+  <!-- the same jar in numbers -->
+  <div class="mem-grid" style="margin-bottom:1.4rem">
+    <div class="card pad">
+      <div class="chart-title">The same 840 g jar, four attempts: time to place it (s)</div>
+      <div class="bars wide">
+        <div class="bar-row"><span>Blind, trial 1</span><div class="bar-track"><div class="bar-fill" data-w="100"></div></div><span class="v">229 s</span></div>
+        <div class="bar-row"><span>Blind, trial 2</span><div class="bar-track"><div class="bar-fill" data-w="90.8"></div></div><span class="v">208 s</span></div>
+        <div class="bar-row hi"><span><b>Memory, trial 1</b></span><div class="bar-track"><div class="bar-fill" data-w="39.7"></div></div><span class="v">91 s</span></div>
+        <div class="bar-row hi"><span><b>Memory, trial 2</b></span><div class="bar-track"><div class="bar-fill" data-w="33.2"></div></div><span class="v">76 s</span></div>
+      </div>
+      <p class="note">All four attempts pass. The mean falls from 219 to 84 s.</p>
+    </div>
+    <div class="card pad">
+      <div class="chart-title">Blind against memory, trials 1 and 2</div>
+      <table class="mini">
+        <thead><tr><th></th><th class="num">Blind</th><th class="num">Memory</th></tr></thead>
+        <tbody>
+          <tr><td>Time to place the jar</td><td class="num">229, 208 s</td><td class="num best">91, 76 s</td></tr>
+          <tr><td>Robot calls</td><td class="num">39, 28</td><td class="num best">17, 14</td></tr>
+          <tr><td>Closings of the hand</td><td class="num">2, 3</td><td class="num best">1, 1</td></tr>
+          <tr><td>Time to the first closing</td><td class="num">120, 46 s</td><td class="num best">33, 28 s</td></tr>
+        </tbody>
+      </table>
+      <p class="note">With memory the agent goes to the grasp that held before and closes the hand once.</p>
+    </div>
+  </div>
+
+  <!-- cubes -->
+  <div class="demo card" data-pair>
+    <div class="demo-head">
+      <h3>Two cubes into the bowl: a failure, an emergent recovery, a success</h3>
+      <p>The baseline places one cube and never gets hold of the second. Ours misses its first drop, drags the bowl into its reach unprompted, picks the cube up again and places both.</p>
+    </div>
+    <div class="pair">
+      <div class="side base">
+        <div class="side-bar"><span class="who"><b>Baseline</b> <span>memoryless and failure-agnostic</span></span><span class="pill fail">Fail</span></div>
+        <video src="assets/video/cubes_baseline.mp4" poster="assets/img/cubes_baseline.jpg" muted loop playsinline preload="metadata"></video>
+        <div class="steps">
+          <button class="chip" data-t="2.6">lifts the first cube</button>
+          <button class="chip" data-t="5.2">first cube in the bowl</button>
+          <button class="chip fail" data-t="8">cannot grasp the second</button>
+          <button class="chip fail" data-t="18.8">one cube left on the table</button>
+        </div>
+      </div>
+      <div class="side ours">
+        <div class="side-bar"><span class="who"><b>Ours</b> <span>learns from memory and failures</span></span><span class="pill ok">Pass</span></div>
+        <video src="assets/video/cubes_ours.mp4" poster="assets/img/cubes_ours.jpg" muted loop playsinline preload="metadata"></video>
+        <div class="steps">
+          <button class="chip" data-t="3.8">lifts the upper cube</button>
+          <button class="chip fail" data-t="6.9">first drop misses</button>
+          <button class="chip er" data-t="10.3">ER: drags the bowl closer</button>
+          <button class="chip ok" data-t="18.8">both cubes in the bowl</button>
+        </div>
+      </div>
+    </div>
+    <div class="demo-foot"><button class="ctl" data-play>Pause</button><span>Both clips run in step. Select a step to jump both to that moment. The brief says only that the bowl can be dragged.</span></div>
+  </div>
+
+  <!-- gallery -->
+  <h3 class="sub">Objects that the agent places</h3>
+  <div class="gallery" id="gallery">
+    <div class="card gcard"><video src="assets/video/obj_cubes.mp4" poster="assets/img/obj_cubes.jpg" muted loop playsinline preload="none"></video><div class="cap">Two soft cubes</div></div>
+    <div class="card gcard"><video src="assets/video/obj_pbjar.mp4" poster="assets/img/obj_pbjar.jpg" muted loop playsinline preload="none"></video><div class="cap">Peanut butter jar</div></div>
+    <div class="card gcard"><video src="assets/video/obj_glassjar.mp4" poster="assets/img/obj_glassjar.jpg" muted loop playsinline preload="none"></video><div class="cap">Glass jar</div></div>
+    <div class="card gcard"><video src="assets/video/obj_toy.mp4" poster="assets/img/obj_toy.jpg" muted loop playsinline preload="none"></video><div class="cap">Plush toy</div></div>
+  </div>
+  <p class="note">Hover over a clip to play it.</p>
+
+  <!-- how the robot is driven -->
+  <h3 class="sub">How the agent drives the robot</h3>
+  <div class="sys">
+    <div class="card sys-card">
+      <img src="assets/img/agent_view.jpg" alt="The camera image that the agent receives: the arm with its hand closed on the lid of the jar, and the steel bowl on a black table" loading="lazy">
+      <div class="txt"><h3>It sees one camera image</h3><p>One fixed camera. This image is all that the agent sees of the scene. Nobody tells it where the object and the bowl stand.</p><p class="note">We grade each attempt from the video and put the objects back by hand.</p></div>
+    </div>
+    <div class="card sys-card">
+      <div class="txt">
+        <h3>It acts through tool calls</h3>
+        <p>The agent looks at the scene, moves the hand and closes it, each through a tool call, within a budget of robot calls for the attempt. The hand closes from above in one shape, a claw of the thumb against the fingers.</p>
+        <h3>It remembers every earlier attempt</h3>
+        <p>Every attempt after the first has the memory of the attempts before it.</p>
+        <p>In the first, blind attempt on the 840 g jar the agent closed the hand once too low, and the closing was undone. Its second closing, a little higher, held the lid. With this memory the next attempt lowers the hand straight to the height that held and closes once.</p>
+        <div class="stat-row">
+          <div class="stat"><div class="num">120<span class="arrow">&rarr;</span>33 s</div><p>to the first closing of the hand, blind against memory</p></div>
+          <div class="stat"><div class="num">229<span class="arrow">&rarr;</span>91 s</div><p>for the whole attempt, both passed</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- picture strips, as in the paper's Fig. 3 -->
+  <h3 class="sub">Baseline against ours, frame by frame</h3>
+  <div class="card fig">
+    <div class="fig-legend"><span><i style="background:#1f3a5f"></i>Step</span><span><i style="background:#d92d20"></i>Failure</span><span><i style="background:#e8890c"></i>Emergent recovery (ER)</span><span><i style="background:#2e9e44"></i>Success</span><span><span class="ts-key">m:ss</span>Time since the start</span></div>
+    <h3 class="fig-task">Two cubes into the bowl</h3>
+    <div class="fig-row base">
+      <div class="fig-head"><span class="who"><b>Baseline</b>memoryless and failure-agnostic</span><span class="out">one cube left on the table <span class="pill fail">Fail</span></span></div>
+      <div class="frames" style="--n: 4">
+        <figure class="fr step"><img src="assets/img/strip/cubes_b1.jpg" alt="The hand lifts the upper cube off the stack" loading="lazy"><span class="ts">0:53</span><figcaption>lifts the first cube</figcaption></figure>
+        <figure class="fr step"><img src="assets/img/strip/cubes_b2.jpg" alt="One cube lies in the bowl, the other stands on the table" loading="lazy"><span class="ts">1:44</span><figcaption>first cube in the bowl</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/cubes_b3.jpg" alt="The hand closes beside the second cube and does not hold it" loading="lazy"><span class="ts">2:56</span><figcaption>cannot grasp the second</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/cubes_b4.jpg" alt="The hand is raised, one cube is in the bowl and one is left on the table" loading="lazy"><span class="ts">6:14</span><figcaption>one cube left on the table</figcaption></figure>
+      </div>
+    </div>
+    <div class="fig-row ours">
+      <div class="fig-head"><span class="who"><b>Ours</b>learns from memory and failures</span><span class="out">both cubes in the bowl <span class="pill ok">Pass</span></span></div>
+      <div class="frames" style="--n: 4">
+        <figure class="fr step"><img src="assets/img/strip/cubes_o1.jpg" alt="The hand lifts the upper cube off the stack" loading="lazy"><span class="ts">2:23</span><figcaption>lifts the upper cube</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/cubes_o2.jpg" alt="Both cubes stand on the table beside the bowl after the first drop missed" loading="lazy"><span class="ts">4:26</span><figcaption>first drop misses</figcaption></figure>
+        <figure class="fr er"><img src="assets/img/strip/cubes_o3.jpg" alt="The open hand reaches into the bowl and drags it toward the arm" loading="lazy"><span class="ts">5:46</span><figcaption>ER: drags the bowl closer</figcaption></figure>
+        <figure class="fr ok"><img src="assets/img/strip/cubes_o4.jpg" alt="Both cubes lie in the bowl and the hand is raised clear" loading="lazy"><span class="ts">8:18</span><figcaption>both cubes in the bowl</figcaption></figure>
+      </div>
+    </div>
+    <h3 class="fig-task">Peanut butter jar, 840 g</h3>
+    <div class="fig-row base">
+      <div class="fig-head"><span class="who"><b>Baseline</b>memoryless and failure-agnostic</span><span class="out">never lifts the jar <span class="pill fail">Fail</span></span></div>
+      <div class="frames" style="--n: 4">
+        <figure class="fr fail"><img src="assets/img/strip/jar_b1.jpg" alt="The hand reaches past the jar" loading="lazy"><span class="ts">1:33</span><figcaption>over-reaches</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/jar_b2.jpg" alt="The hand presses down on the lid of the jar" loading="lazy"><span class="ts">2:41</span><figcaption>presses on the lid</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/jar_b3.jpg" alt="The jar tilts as its lid slips out of the hand" loading="lazy"><span class="ts">5:27</span><figcaption>lid slips out</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/jar_b4.jpg" alt="The hand is raised and the jar is left on the table" loading="lazy"><span class="ts">5:51</span><figcaption>left on the table</figcaption></figure>
+      </div>
+    </div>
+    <div class="fig-row ours">
+      <div class="fig-head"><span class="who"><b>Ours</b>learns from memory and failures</span><span class="out">jar in the bowl <span class="pill ok">Pass</span></span></div>
+      <div class="frames" style="--n: 4">
+        <figure class="fr step"><img src="assets/img/strip/jar_o1.jpg" alt="The hand comes down over the jar" loading="lazy"><span class="ts">0:27</span><figcaption>lowers the hand</figcaption></figure>
+        <figure class="fr step"><img src="assets/img/strip/jar_o2.jpg" alt="The hand holds the jar by its lid" loading="lazy"><span class="ts">0:58</span><figcaption>grasps the lid</figcaption></figure>
+        <figure class="fr step"><img src="assets/img/strip/jar_o3.jpg" alt="The hand carries the jar to the bowl" loading="lazy"><span class="ts">1:10</span><figcaption>lifts the jar</figcaption></figure>
+        <figure class="fr ok"><img src="assets/img/strip/jar_o4.jpg" alt="The jar stands in the bowl and the hand is raised clear" loading="lazy"><span class="ts">1:30</span><figcaption>jar in the bowl</figcaption></figure>
+      </div>
+    </div>
+    <p class="note">Each frame shows the time since the start of the attempt. For the cubes it is the time of the same event in the tool log. Select a frame to enlarge it.</p>
+  </div>
+</section>
+
+<!-- ================= BOWL ================= -->
+<section id="bowl" class="reveal">
+  <div class="eyebrow">Physical robot &middot; a long-horizon task</div>
+  <h2>Emptying a bowl of four objects: the blind attempt moves 2 of 4, the retry with memory and failures empties it</h2>
+  <p class="lead">The same arm and hand have to take four objects out of a bowl, one at a time, and put each on the table beside it. The blind attempt has the brief alone. Ours is a retry that carries the memory of the attempts before it and of what failed in them.</p>
+  <div class="demo card" data-pair>
+    <div class="pair" style="padding-top:1.3rem">
+      <div class="side base">
+        <div class="side-bar"><span class="who"><b>Baseline</b> <span>blind attempt, the brief alone</span></span><span class="pill fail">Fail &middot; 2 of 4</span></div>
+        <video src="assets/video/bowl_plain.mp4" poster="assets/img/bowl_plain.jpg" muted loop playsinline preload="metadata" style="--ar: 672 / 376"></video>
+        <div class="steps">
+          <button class="chip fail" data-t="7.15"><span class="t">1:26</span>closes on nothing</button>
+          <button class="chip" data-t="27.5"><span class="t">5:30</span>jar on the table</button>
+          <button class="chip" data-t="43.3"><span class="t">8:40</span>toy on the table</button>
+          <button class="chip fail" data-t="47.6"><span class="t">9:32</span>closes over the cubes, holds none</button>
+          <button class="chip fail" data-t="53.6"><span class="t">10:48</span>two cubes left in the bowl</button>
+        </div>
+      </div>
+      <div class="side ours">
+        <div class="side-bar"><span class="who"><b>Ours</b> <span>retry with memory and failures</span></span><span class="pill ok">Pass &middot; 4 of 4</span></div>
+        <video src="assets/video/bowl_ours.mp4" poster="assets/img/bowl_ours.jpg" muted loop playsinline preload="metadata" style="--ar: 672 / 376"></video>
+        <div class="steps">
+          <button class="chip" data-t="8.75"><span class="t">1:45</span>toy on the table</button>
+          <button class="chip" data-t="22.9"><span class="t">4:35</span>jar on the table</button>
+          <button class="chip fail" data-t="26.7"><span class="t">5:21</span>closes over a cube, holds none</button>
+          <button class="chip" data-t="44.1"><span class="t">8:50</span>first cube on the table</button>
+          <button class="chip ok" data-t="52.7"><span class="t">10:37</span>the bowl is empty</button>
+        </div>
+      </div>
+    </div>
+    <div class="demo-foot"><button class="ctl" data-play>Pause</button><span>The robot&rsquo;s own camera, with the time since the start on each step. Select a step to jump both clips to that moment.</span></div>
+  </div>
+  <h3 class="sub">Baseline against ours, frame by frame</h3>
+  <div class="card fig">
+    <div class="fig-legend"><span><i style="background:#1f3a5f"></i>Step</span><span><i style="background:#d92d20"></i>Failure</span><span><i style="background:#e8890c"></i>Emergent recovery (ER)</span><span><i style="background:#2e9e44"></i>Success</span><span><span class="ts-key">m:ss</span>Time since the start</span></div>
+    <div class="fig-row base">
+      <div class="fig-head"><span class="who"><b>Baseline</b>blind attempt, the brief alone</span><span class="out">2 of 4 objects out <span class="pill fail">Fail</span></span></div>
+      <div class="frames" style="--n: 5; --far: 3 / 2">
+        <figure class="fr fail"><img src="assets/img/strip/bowl_b1.jpg" alt="The hand has closed above the full bowl and holds nothing" loading="lazy"><span class="ts">1:26</span><figcaption>closes on nothing</figcaption></figure>
+        <figure class="fr step"><img src="assets/img/strip/bowl_b2.jpg" alt="The jar stands on the table beside the bowl" loading="lazy"><span class="ts">5:30</span><figcaption>jar on the table</figcaption></figure>
+        <figure class="fr step"><img src="assets/img/strip/bowl_b3.jpg" alt="The jar and the plush toy are on the table, the two cubes are in the bowl" loading="lazy"><span class="ts">8:40</span><figcaption>toy on the table</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/bowl_b4.jpg" alt="The hand is in the bowl over the two cubes" loading="lazy"><span class="ts">9:32</span><figcaption>closes over the cubes, holds none</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/bowl_b5.jpg" alt="The hand is raised and the two cubes are still in the bowl" loading="lazy"><span class="ts">10:48</span><figcaption>two cubes left in the bowl</figcaption></figure>
+      </div>
+    </div>
+    <div class="fig-row ours">
+      <div class="fig-head"><span class="who"><b>Ours</b>retry with memory and failures</span><span class="out">4 of 4 objects out <span class="pill ok">Pass</span></span></div>
+      <div class="frames" style="--n: 5; --far: 3 / 2">
+        <figure class="fr step"><img src="assets/img/strip/bowl_o1.jpg" alt="The plush toy stands on the table beside the bowl" loading="lazy"><span class="ts">1:45</span><figcaption>toy on the table</figcaption></figure>
+        <figure class="fr step"><img src="assets/img/strip/bowl_o2.jpg" alt="The toy and the jar are on the table, the two cubes are in the bowl" loading="lazy"><span class="ts">4:35</span><figcaption>jar on the table</figcaption></figure>
+        <figure class="fr fail"><img src="assets/img/strip/bowl_o3.jpg" alt="The hand is in the bowl over the two cubes" loading="lazy"><span class="ts">5:21</span><figcaption>closes over a cube, holds none</figcaption></figure>
+        <figure class="fr step"><img src="assets/img/strip/bowl_o4.jpg" alt="One cube is on the table beside the jar and the toy, one is in the bowl" loading="lazy"><span class="ts">8:50</span><figcaption>first cube on the table</figcaption></figure>
+        <figure class="fr ok"><img src="assets/img/strip/bowl_o5.jpg" alt="All four objects are on the table and the bowl is empty" loading="lazy"><span class="ts">10:37</span><figcaption>the bowl is empty</figcaption></figure>
+      </div>
+    </div>
+    <p class="note">The robot&rsquo;s own camera, cut to the bowl. Each frame shows the time since the start of the attempt. Select a frame to enlarge it.</p>
+  </div>
+  <h3 class="sub">Blind against ours, in numbers</h3>
+  <div class="table-wrap card" style="padding:.5rem .7rem">
+    <table>
+      <thead><tr><th>Attempt</th><th>What it received</th><th>Objects out</th><th class="num">Time (s)</th><th class="num">Calls</th><th class="num">Closings that held</th></tr></thead>
+      <tbody>
+        <tr><td><b>Baseline</b><span class="sub2">blind attempt</span></td><td class="long">the brief alone</td><td><span class="pill fail">2 of 4, fail</span></td><td class="num">649</td><td class="num">100</td><td class="num">2 of 8</td></tr>
+        <tr><td><b>Ours</b><span class="sub2">retry with memory and failures</span></td><td class="long">its memory of the earlier attempts, an analysis of their failed closings on the cubes, a note from the person at the robot and a changed rule for closing the hand</td><td><span class="pill ok">4 of 4, pass</span></td><td class="num">638</td><td class="num">97</td><td class="num best">4 of 10</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="take" style="margin-top:1.1rem">
+    <div class="card"><h3>What failed: no closing of the hand held a cube</h3><p>The blind attempt takes out the jar and the plush toy. The two cubes lie low in the bowl, and every closing of the hand over them comes up empty.</p></div>
+    <div class="card"><h3>What the memory of the failures changed</h3><p>Ours lowers the open hand around one cube and closes from open, the grasp that the analysis of its failed closings points to, and it takes both cubes.</p></div>
+  </div>
+  <p class="note">Ours is the third retry of one chain of attempts on one scene, graded from the video, and the objects were put back by hand in a different arrangement each time. The paper&rsquo;s Table IV lists every attempt. It is a failure that was fixed, and not a rate.</p>
+</section>
+
+<!-- ================= MEMORY AGAINST BLIND, OBJECT BY OBJECT (the paper's Table III) ================= -->
+<section id="attempts" class="reveal">
+  <div class="eyebrow">Physical robot &middot; memory against blind, object by object</div>
+  <h2>Memory places both cubes where blind places one, is 2.6 times faster on the same jar, and solves the moved layout that blind does not</h2>
+  <p class="lead">A pass alone hides most of what memory changes, because on the same jar both attempts pass and the difference is the time. Each row therefore sets the attempt with memory against the blind attempt on the same object and states what differed.</p>
+  <div class="table-wrap card" style="padding:.5rem .7rem">
+    <table class="cmp">
+      <thead><tr><th>Object</th><th>With memory</th><th>Blind</th><th>What memory changed</th></tr></thead>
+      <tbody>
+        <tr><td><b>Two cubes</b></td><td>both cubes in the bowl<span class="sub">513 s, 50 calls</span></td><td>one cube in the bowl<span class="sub">374 s, 43 calls</span></td><td><span class="pill ok">Memory ahead</span><span class="why">places both cubes</span></td></tr>
+        <tr><td><b>Jar, 840 g</b><span class="sub">two trials each</span></td><td>in the bowl in 91 and 76 s<span class="sub">17 and 14 calls</span></td><td>in the bowl in 229 and 208 s<span class="sub">39 and 28 calls</span></td><td><span class="pill ok">Memory ahead</span><span class="why">2.6 times faster</span></td></tr>
+        <tr><td><b>Jar, moved layout</b></td><td>in the bowl in 132 s<span class="sub">20 calls</span></td><td>never lifts the jar<span class="sub">355 s, 37 calls</span></td><td><span class="pill ok">Memory ahead</span><span class="why">solves the changed layout</span></td></tr>
+        <tr class="gap"><td><b>Plush toy</b></td><td>in the bowl in 120 s<span class="sub">19 calls</span></td><td>in the bowl in 142 s<span class="sub">19 calls</span></td><td><span class="pill part">Same result</span><span class="why">both pass</span></td></tr>
+        <tr><td><b>Bottle</b></td><td>reaches the bottle, no lift<span class="sub">218 s, 21 calls</span></td><td>reaches the bottle, no lift<span class="sub">340 s, 40 calls</span></td><td><span class="pill part">Same result</span><span class="why">neither lifts it</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">The 12 attempts of the paper&rsquo;s Table III. One agent and one hand shape, with one or two attempts per condition, graded from the video. The memory has to be checked on each new object.</p>
+</section>
+
+<!-- ================= THREE IDEAS ================= -->
+<section id="ideas" class="reveal">
+  <div class="eyebrow">Three uses of a failure</div>
+  <h2>A failed attempt is more than a lost trial</h2>
+  <p class="lead">It holds information about what the agent tried, how far it got and what went wrong. A solution that was hard to find is more than one success: kept as memory, it can serve the next task.</p>
+  <div class="grid3">
+    <div class="card pad idea">
+      <div class="big">106<small>failures</small></div>
+      <h3>Failures build the evaluation</h3>
+      <p>We search for the scenarios in which an agent fails and keep a scenario only if a scripted reference solves it with the agent&rsquo;s own tools and call budget, so a failure tells us something about the agent and not about an impossible task.</p>
+    </div>
+    <div class="card pad idea">
+      <div class="big">53 &rarr; 86<small>% fixed</small></div>
+      <h3>A failure informs the retry</h3>
+      <p>Ten retry methods differ only in the prior information that the next attempt receives, from none (the blind retry) to the grader&rsquo;s report with the signed error and a parameter search that needs no call to the model.</p>
+    </div>
+    <div class="card pad idea">
+      <div class="big">7 of 10<small>against 0</small></div>
+      <h3>A hard-won solution becomes memory</h3>
+      <p>The hardest failures become harder, certified tests. With the memory of how it solved the easier scenario, the same agent solves a harder bottle in 7 of 10 trials, against 0 with no memory.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TASKS ================= -->
+<section id="tasks" class="reveal">
+  <div class="eyebrow">Simulation &middot; evaluation built from failure cases</div>
+  <h2>Five simulated long-horizon tasks, certified to be solvable</h2>
+  <p class="lead">Four tasks for two arms and one for a five-finger hand, with three short pick-and-place tasks beside it. A scripted reference that uses the same tools and call budget solves every scenario that we use in 6 of 6 runs.</p>
+  <div class="tiles">
+    <div class="card tile"><video src="assets/video/sim_bottle.mp4" poster="assets/img/sim_bottle.jpg" muted loop playsinline preload="metadata" aria-label="Two simulated arms open a bottle: one holds it and the other unscrews the cap"></video><div class="cap"><b>Open bottle</b><span class="tag">Two-arm</span></div></div>
+    <div class="card tile"><video src="assets/video/sim_gear.mp4" poster="assets/img/sim_gear.jpg" muted loop playsinline preload="metadata" aria-label="A simulated arm fits a gear between two others"></video><div class="cap"><b>Fit gears</b><span class="tag">Two-arm</span></div></div>
+    <div class="card tile"><video src="assets/video/sim_hand_pass.mp4" poster="assets/img/sim_hand_pass.jpg" muted loop playsinline preload="metadata" aria-label="A simulated five-finger hand unscrews the cap of a bottle and puts it into a bowl"></video><div class="cap"><b>Unscrew cap, place it in the bowl</b><span class="tag hand">Hand workcell</span></div></div>
+    <div class="card tile"><video src="assets/video/sim_draw.mp4" poster="assets/img/sim_draw.jpg" muted loop playsinline preload="metadata" aria-label="A simulated arm draws a robot figure with a marker"></video><div class="cap"><b>Draw figure</b><span class="tag">Two-arm</span></div></div>
+    <div class="card tile"><video src="assets/video/sim_cube.mp4" poster="assets/img/sim_cube.jpg" muted loop playsinline preload="metadata" aria-label="Two simulated arms turn the faces of a scrambled cube"></video><div class="cap"><b>Solve cube</b><span class="tag">Two-arm</span></div></div>
+    <div class="card tile"><video src="assets/video/sim_hand_ball.mp4" poster="assets/img/sim_hand_ball.jpg" muted loop playsinline preload="metadata" aria-label="A simulated five-finger hand picks up a ball and puts it into a bowl"></video><div class="cap"><b>Pick and place</b><span class="tag hand">Hand, short task</span></div></div>
+  </div>
+  <p class="note">Each clip is a recorded attempt of an agent that passed, executed again in the simulator. Hard cases are specific to the agent that failed them: an evaluation built from the failures of one agent does not hold for the next, so the hard scenarios are rebuilt for each new agent.</p>
+</section>
+
+<!-- ================= RETRY ================= -->
+<section id="retry" class="reveal">
+  <div class="eyebrow">Simulation &middot; the informed retry</div>
+  <h2>The more precisely the retry is told what went wrong, the more failures it fixes</h2>
+  <p class="lead">Over all 106 initial failures of the two simulated workcells, a blind retry fixes 53% within five retries, a retry that is told only that it failed 70%, and one that receives the grader&rsquo;s report with the signed error 86%.</p>
+  <div class="chart-grid">
+    <div class="col">
+    <div class="card pad">
+      <div class="chart-head">
+        <span class="chart-title">Initial failures fixed after each retry (% of 106)</span>
+        <button class="toggle" id="allMethods" aria-pressed="false">Show all ten methods</button>
+      </div>
+      <div class="chart-box">
+        <svg id="curve" viewBox="0 0 640 380" role="img" aria-label="Line chart: share of the 106 initial failures fixed after each of five retries, by retry method. Report with signed error 86 percent, combined 79, told only 70, blind retry 53, search alone 25."></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <p class="note">Hover over the chart to read every method at a retry. The table below holds the same numbers per agent.</p>
+    </div>
+    <div class="card pad findings">
+      <div><h3>An informed retry beats a blind one</h3><p>Over the 58 initial failures of the first family, the combined method fixes 66% at the first retry and 93% within five, against 40% and 67% for the blind retry.</p></div>
+      <div><h3>Search repairs a finished plan</h3><p>Where the action was done and only a final tolerance failed, the parameter search alone fixes 13 of 24 failures with no call to the model.</p></div>
+      <div><h3>A hidden cause needs the signed error</h3><p>On the hand&rsquo;s bottle, told only fixes 6 of 22 failures and the blind retry 5, whereas the report with the signed error fixes 21, 11 of them at the first retry.</p></div>
+    </div>
+    </div>
+    <div class="card pad">
+      <div class="chart-title" style="margin-bottom:.5rem">The ladder of prior information</div>
+      <ol class="ladder" id="ladder"></ol>
+      <p class="note">Share of the 106 initial failures fixed within five retries. Hover over a method to see its curve.</p>
+    </div>
+  </div>
+  <div class="demo card" data-pair style="margin-top:1.4rem">
+    <div class="demo-head">
+      <h3>Told what went wrong, the retry takes the cap off in 9 strokes, where the first attempt left it on after 16</h3>
+      <p>The simulated hand has to unscrew the cap of a bottle and put it into the bowl. In the first attempt the cap is still on the bottle after 16 strokes: between strokes the hand opens only part of the way. The retry receives the grader&rsquo;s report with the signed error, which says that the cap made 0.16 of one turn. It opens the hand fully before every return stroke, the cap comes free at the ninth stroke, and it puts the cap into the bowl.</p>
+    </div>
+    <div class="pair">
+      <div class="side base">
+        <div class="side-bar"><span class="who"><b>First attempt</b> <span>the brief alone</span></span><span class="pill fail">Fail &middot; cap still on</span></div>
+        <video src="assets/video/sim_hand_fail.mp4" poster="assets/img/sim_hand_fail.jpg" muted loop playsinline preload="metadata" style="--ar: 4 / 3"></video>
+      </div>
+      <div class="side ours">
+        <div class="side-bar"><span class="who"><b>Retry</b> <span>told what went wrong</span></span><span class="pill ok">Pass &middot; cap in the bowl</span></div>
+        <video src="assets/video/sim_hand_fixed.mp4" poster="assets/img/sim_hand_fixed.jpg" muted loop playsinline preload="metadata" style="--ar: 4 / 3"></video>
+      </div>
+    </div>
+    <div class="demo-foot"><button class="ctl" data-play>Pause</button><span>The two recorded attempts, executed again in the simulator. The first attempt uses 97 robot calls and the retry 61.</span></div>
+  </div>
+  <details>
+    <summary>Table I: mean retries needed per initial failure, by agent</summary>
+    <div class="table-wrap card" style="padding:.4rem .6rem">
+      <table class="t1">
+        <thead>
+          <tr><th rowspan="2">Method</th><th class="grp" colspan="6">Two-arm tasks: mean retries needed</th><th class="grp sep">Hand&rsquo;s bottle</th></tr>
+          <tr><th class="num">Haiku (6)</th><th class="num">Sonnet (15)</th><th class="num">Opus (29)</th><th class="num">Fable (8)</th><th class="num">Mean rank</th><th class="num">Astra (6)</th><th class="num sep">Failures fixed, of 22</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>(1) Blind retry</td><td class="num">not solved</td><td class="num">2.80</td><td class="num">3.00</td><td class="num">1.38</td><td class="num">7.9</td><td class="num">1.67</td><td class="num">5</td></tr>
+          <tr><td>(2) Told only</td><td class="num best">4.17</td><td class="num">2.00</td><td class="num">2.00</td><td class="num">1.12</td><td class="num">4.2</td><td class="num">1.83</td><td class="num">6</td></tr>
+          <tr><td>(3) Own report</td><td class="num">5.17</td><td class="num">1.87</td><td class="num">2.14</td><td class="num">1.50</td><td class="num">6.4</td><td class="num">2.50</td><td class="num">10</td></tr>
+          <tr><td>(4) Report</td><td class="num">5.00</td><td class="num">1.87</td><td class="num">1.93</td><td class="num best">1.00</td><td class="num">4.0</td><td class="num">1.83</td><td class="num">9</td></tr>
+          <tr><td>(5) Report + signed error</td><td class="num best">4.17</td><td class="num">1.80</td><td class="num">1.79</td><td class="num">1.12</td><td class="num">2.9</td><td class="num">2.83</td><td class="num best">21</td></tr>
+          <tr><td>(6) Chained report</td><td class="num">4.67</td><td class="num">2.20</td><td class="num">1.76</td><td class="num">1.12</td><td class="num">4.6</td><td class="num">1.83</td><td class="num">12</td></tr>
+          <tr><td>(7) Chained + signed error</td><td class="num">4.50</td><td class="num">2.00</td><td class="num best">1.55</td><td class="num">1.38</td><td class="num">4.0</td><td class="num">2.67</td><td class="num">19</td></tr>
+          <tr><td>(8) Search</td><td class="num">not solved</td><td class="num">5.00</td><td class="num">4.79</td><td class="num">2.25</td><td class="num">9.0</td><td class="num">2.67</td><td class="num">3</td></tr>
+          <tr><td>(9) Gradient</td><td class="num">not solved</td><td class="num">5.67</td><td class="num">4.97</td><td class="num">3.50</td><td class="num">9.8</td><td class="num">3.50</td><td class="num">0</td></tr>
+          <tr><td>(10) Combined</td><td class="num">4.67</td><td class="num best">1.60</td><td class="num">1.59</td><td class="num best">1.00</td><td class="num best">2.2</td><td class="num best">1.17</td><td class="num">15</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">A failure that is not fixed within five retries counts as 6. Initial failures in brackets. Mean rank is over the first family (1 = fewest retries). Last column: failures fixed within five retries on the hand&rsquo;s bottle.</p>
+  </details>
+</section>
+
+<!-- ================= MEMORY ================= -->
+<section id="memory" class="reveal">
+  <div class="eyebrow">Simulation &middot; memory</div>
+  <h2>Memory pays off where the solution was hard-won</h2>
+  <p class="lead">From the scenarios that cost an agent the most retries we build harder, adversarial versions, certify them, and let the same agent attempt them with no memory, with a note only, or with its memory of every attempt of the earlier chain.</p>
+  <div class="mem-grid">
+    <div class="card pad">
+      <div class="chart-title">Simulation: a harder bottle, trials solved of 10</div>
+      <div class="bars" id="bars">
+        <div class="bar-row"><span>No memory</span><div class="bar-track"><div class="bar-fill" data-w="0"></div></div><span class="v">0 of 10</span></div>
+        <div class="bar-row"><span>Note only</span><div class="bar-track"><div class="bar-fill" data-w="20"></div></div><span class="v">2 of 10</span></div>
+        <div class="bar-row hi"><span><b>Memory</b></span><div class="bar-track"><div class="bar-fill" data-w="70"></div></div><span class="v">7 of 10</span></div>
+      </div>
+      <blockquote>What the memory holds is a procedure: hold the bottle so that the holding arm stays clear of the cap, and unscrew in strokes with a regrasp.</blockquote>
+    </div>
+    <div class="card pad">
+      <div class="chart-title">Over all 108 trials per arm</div>
+      <div class="stat-row">
+        <div class="stat"><div class="num">2.68<span class="arrow">&rarr;</span>2.24</div><p>attempts needed, no memory against memory</p></div>
+        <div class="stat"><div class="num">63<span class="arrow">&rarr;</span>79</div><p>trials solved within three attempts</p></div>
+        <div class="stat"><div class="num">11 of 20</div><p>first attempts pass on the adversarial bottle with memory, against 0 with no memory</p></div>
+        <div class="stat"><div class="num">25 of 38</div><p>hand-workcell trials solved with memory, against 16 with no memory</p></div>
+      </div>
+    </div>
+  </div>
+  <details>
+    <summary>Table II: the same agent on certified adversarial versions of its hardest scenarios</summary>
+    <div class="table-wrap card" style="padding:.4rem .6rem">
+      <table>
+        <thead>
+          <tr><th rowspan="2">Adversarial scenario</th><th class="num" rowspan="2">Won</th><th class="num" rowspan="2">Trials</th><th class="grp" colspan="3">No memory</th><th class="grp" colspan="3">Note only</th><th class="grp mem" colspan="3">Memory</th></tr>
+          <tr><th class="num">1st</th><th class="num">sol.</th><th class="num">att.</th><th class="num">1st</th><th class="num">sol.</th><th class="num">att.</th><th class="num">1st</th><th class="num">sol.</th><th class="num">att.</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Bottle, 3 stiff turns</td><td class="num">4.0</td><td class="num">20</td><td class="num">0</td><td class="num">5</td><td class="num">3.65</td><td class="num">1</td><td class="num">8</td><td class="num">3.30</td><td class="num best">11</td><td class="num best">14</td><td class="num best">2.10</td></tr>
+          <tr><td>Gear, distractor</td><td class="num">1.7</td><td class="num">20</td><td class="num">9</td><td class="num">16</td><td class="num">2.00</td><td class="num">11</td><td class="num">15</td><td class="num">2.10</td><td class="num">7</td><td class="num">16</td><td class="num">2.10</td></tr>
+          <tr><td>Drawing, 1 mm</td><td class="num">3.5</td><td class="num">24</td><td class="num">1</td><td class="num">8</td><td class="num">3.46</td><td class="num">0</td><td class="num">11</td><td class="num">3.17</td><td class="num">3</td><td class="num">9</td><td class="num">3.29</td></tr>
+          <tr><td>Drawing, 0.8 mm</td><td class="num">1.6</td><td class="num">8</td><td class="num">5</td><td class="num">8</td><td class="num">1.75</td><td class="num">5</td><td class="num">7</td><td class="num">1.75</td><td class="num">5</td><td class="num">8</td><td class="num">1.38</td></tr>
+          <tr><td>Bottle, 4 stiff turns</td><td class="num">4.0</td><td class="num">10</td><td class="num">0</td><td class="num">0</td><td class="num">4.00</td><td class="num">0</td><td class="num">2</td><td class="num">3.80</td><td class="num best">4</td><td class="num best">7</td><td class="num best">2.50</td></tr>
+          <tr><td>Gear, misaligned</td><td class="num">1.7</td><td class="num">10</td><td class="num">7</td><td class="num">10</td><td class="num">1.40</td><td class="num">7</td><td class="num">8</td><td class="num">1.80</td><td class="num">5</td><td class="num">9</td><td class="num">2.00</td></tr>
+          <tr><td>Cube, 5 turns</td><td class="num">1.2</td><td class="num">8</td><td class="num">4</td><td class="num">8</td><td class="num">1.50</td><td class="num">4</td><td class="num">8</td><td class="num">1.75</td><td class="num">4</td><td class="num">8</td><td class="num">1.62</td></tr>
+          <tr><td>Cube, turned</td><td class="num">1.2</td><td class="num">8</td><td class="num">3</td><td class="num">8</td><td class="num">1.62</td><td class="num">7</td><td class="num">8</td><td class="num">1.12</td><td class="num">6</td><td class="num">8</td><td class="num">1.25</td></tr>
+          <tr><td><b>All</b></td><td class="num">2.7</td><td class="num">108</td><td class="num">29</td><td class="num">63</td><td class="num">2.68</td><td class="num">35</td><td class="num">67</td><td class="num">2.56</td><td class="num best">45</td><td class="num best">79</td><td class="num best">2.24</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Won: mean retries that the cases had needed on the original scenario. 1st, sol.: trials passed at the first attempt and within three. Att.: mean attempts needed (unsolved counts as 4).</p>
+  </details>
+</section>
+
+<!-- ================= TAKEAWAYS ================= -->
+<section id="takeaways" class="reveal">
+  <div class="eyebrow">Takeaways</div>
+  <h2>What to do after a robot fails</h2>
+  <div class="take">
+    <div class="card"><h3>Tell the retry what went wrong, as precisely as the setup can measure it</h3><p>A pass-or-fail signal is the least: it is available on a physical robot, and it already fixes more failures than a blind retry. The signed error of the result fixes the most.</p></div>
+    <div class="card"><h3>Where a simulator exists, add the parameter search</h3><p>It repairs a plan that missed only a final tolerance, without a call to the model.</p></div>
+    <div class="card"><h3>Keep the memory of every attempt and hand it to the next</h3><p>In simulation it turned an unsolved scenario into a solved one, and on the physical robot it cut the time on the same object to less than half.</p></div>
+    <div class="card"><h3>Rebuild the hard scenarios for each new agent</h3><p>Hard cases are specific to the agent that failed them, and the memory has to be checked on each new object.</p></div>
+  </div>
+</section>
+
+<!-- ================= CITATION ================= -->
+<section id="cite" class="reveal">
+  <div class="eyebrow">Citation</div>
+  <h2>BibTeX</h2>
+  <div class="bib"><button id="copyBib">Copy</button><pre id="bibtex">@misc{dey2026memfail,
+  title  = {Learning from Memory and Failures in Agentic Robotics},
+  author = {Dey, Sharmita and Maluleke, Vongani and Malik, Jitendra},
+  year   = {2026}
+}</pre></div>
+</section>
+
+<footer>Learning from Memory and Failures in Agentic Robotics. Sharmita Dey, Vongani Maluleke, Jitendra Malik. Project page.<br>All videos on this page are sped up for viewing.</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged frame" tabindex="-1"><figure><img alt=""><figcaption></figcaption></figure></div>
+
+</div>
+</main>
+<script src="assets/js/calls.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
